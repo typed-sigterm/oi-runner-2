@@ -1,3 +1,4 @@
+import { builtinModules } from 'node:module';
 import path from 'node:path';
 import pluginTailwindcss from '@tailwindcss/vite';
 import pluginVscode from '@tomjs/vite-plugin-vscode';
@@ -11,7 +12,28 @@ export default defineConfig({
   },
 
   plugins: [
-    pluginVscode({ recommended: true }),
+    pluginVscode({
+      recommended: true,
+      extension: {
+        resolve: {
+          mainFields: ['module', 'jsnext:main', 'jsnext'],
+          conditions: ['module', 'node', 'development|production'],
+          builtins: [...builtinModules, /^node:/],
+        },
+        plugins: [{
+          name: 'oi-runner:extension-node-platform',
+          // The VS Code plugin owns build options, so set the platform through a config hook.
+          config: () => ({
+            build: {
+              rolldownOptions: {
+                platform: 'node',
+                external: ['vscode', ...builtinModules, /^node:/],
+              },
+            },
+          }),
+        }],
+      },
+    }),
     pluginVue({
       template: {
         compilerOptions: {
@@ -27,7 +49,7 @@ export default defineConfig({
 
   resolve: {
     alias: {
-      '@': path.resolve(__dirname, './src'),
+      '@': path.resolve(import.meta.dirname, './src'),
     },
   },
 });

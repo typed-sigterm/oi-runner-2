@@ -1,8 +1,8 @@
 {
-  "extends": "@tsconfig/node22/tsconfig.json",
+  "extends": "@tsconfig/node24/tsconfig.json",
   "compilerOptions": {
     "module": "esnext",
     "moduleResolution": "bundler"
   },
-  "include": ["extension/**/*.ts", "shared/**/*.ts", "vite.config.mts"]
+  "include": ["extension/**/*.ts", "shared/**/*.ts", "vite.config.ts"]
 }
