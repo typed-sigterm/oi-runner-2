@@ -39,16 +39,16 @@ jobs:
           release-url: ${{ github.event.release.url }}
 
       - name: Publish to Visual Studio Marketplace
-        uses: HaaLeo/publish-vscode-extension@ca5561daa085dee804bf9f37fe0165785a9b14db # v2
+        uses: HaaLeo/publish-vscode-extension@f72f8a435f000ee1119a21d8344a492cb3f116e7 # v2
         with:
           extensionFile: extension.vsix
-          pat: ${{ secrets.VSCE_PAT }}
+          trustedPublishing: true
           registryUrl: https://marketplace.visualstudio.com
 
       - name: Publish to Open VSX Registry
-        uses: HaaLeo/publish-vscode-extension@ca5561daa085dee804bf9f37fe0165785a9b14db # v2
+        uses: HaaLeo/publish-vscode-extension@f72f8a435f000ee1119a21d8344a492cb3f116e7 # v2
         id: publishToOpenVSX
         with:
           extensionFile: extension.vsix
-          pat: ${{ secrets.OPEN_VSX_TOKEN }}
+          trustedPublishing: true
           registryUrl: https://open-vsx.org
