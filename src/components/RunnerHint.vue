@@ -51,7 +51,7 @@ function gotoRedirected() {
   <div v-if="idle && linkedFile" class="mask redirected">
     redirect
     {{ type === 'stdin' ? 'from' : 'to' }}
-    <a :title="linkedFile" @click="gotoRedirected">file</a>
+    <a class="text-link" :title="linkedFile" @click="gotoRedirected">file</a>
   </div>
 </template>
 

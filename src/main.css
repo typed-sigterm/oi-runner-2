@@ -10,11 +10,20 @@
 
 body {
   margin: 0 12px;
+  padding: 0;
   overflow: hidden;
 }
 
 a {
   cursor: pointer;
+}
+
+.text-link {
+  color: var(--vscode-textLink-foreground, LinkText);
+}
+
+.text-link:hover {
+  color: var(--vscode-textLink-activeForeground, var(--vscode-textLink-foreground, LinkText));
 }
 
 a[aria-disabled="true"] {

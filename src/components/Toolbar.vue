@@ -46,7 +46,7 @@ function gotoSource() {
 
 <template>
   <header>
-    <a v-if="sourceFile" class="source-link" :title="sourceFile" @click="gotoSource">
+    <a v-if="sourceFile" class="source-link text-link" :title="sourceFile" @click="gotoSource">
       <IconFileCode />
       {{ ' ' }}
       <vscode-badge v-if="sourceDirty">unsaved</vscode-badge>

@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import type { EventMessage, TaskAttributes } from '../shared/events';
-import type { RunnerState } from './utils';
+import type { RunnerState, Theme } from './utils';
 import { useMutationObserver } from '@vueuse/core';
 import mixpanel from 'mixpanel-browser';
 import { nanoid } from 'nanoid';
@@ -117,16 +117,22 @@ window.addEventListener('message', (ev) => {
   }
 });
 
-const theme = ref<'dark' | 'light'>('dark');
+function getTheme(): Theme {
+  const kind = document.body.dataset.vscodeThemeKind;
+  return kind === 'vscode-light' || kind === 'vscode-high-contrast-light'
+    ? 'light'
+    : 'dark';
+}
+
+const theme = ref(getTheme());
 useMutationObserver(
   document.body,
   () => {
-    const t = document.body.getAttribute('data-vscode-theme-kind');
-    theme.value = t === 'vscode-light' || t === 'vscode-high-contrast-light'
-      ? 'light'
-      : 'dark';
+    theme.value = getTheme();
   },
-  { attributes: true },
+  {
+    attributeFilter: ['data-vscode-theme-kind'],
+  },
 );
 provide(ThemeInjectKey, theme);
 
