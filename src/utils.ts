@@ -5,7 +5,9 @@ import { ref } from 'vue';
 import { EventMarker } from '../shared/events';
 
 export const logger = Consola.withTag('OI Runner++');
-logger.options.level = import.meta.env.DEV ? LogLevels.verbose : LogLevels.info;
+logger.options.level = import.meta.env.DEV
+  ? LogLevels.verbose
+  : LogLevels.info;
 
 export const vscode = acquireVsCodeApi();
 
@@ -37,7 +39,10 @@ export function useFontSize() {
     fontSizeInitialized = true;
     new MutationObserver(refreshFontSize).observe(
       document.documentElement,
-      { attributes: true, attributeFilter: ['style'] },
+      {
+        attributes: true,
+        attributeFilter: ['style'],
+      },
     );
     refreshFontSize();
   }

@@ -20,7 +20,10 @@ export function isConfigured(): ConfigLevel {
 
 const ConfigManifest = contributes.configuration[0].properties;
 
-const CommandSchema = z.tuple([z.string(), z.array(z.string())]);
+const CommandSchema = z.tuple([
+  z.string(),
+  z.array(z.string()),
+]);
 const TaskSchema = z.object({
   compile: CommandSchema.optional(),
   execute: CommandSchema,

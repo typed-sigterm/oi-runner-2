@@ -32,7 +32,9 @@ const theme = inject(ThemeInjectKey);
 const fontSize = useFontSize();
 const monacoProps = computed(() => ({
   class: 'monaco-editor',
-  theme: theme?.value === 'light' ? 'vs' : 'vs-dark',
+  theme: theme?.value === 'light'
+    ? 'vs'
+    : 'vs-dark',
   options: {
     automaticLayout: true,
     compactMode: true,

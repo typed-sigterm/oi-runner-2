@@ -11,7 +11,9 @@ import ps from 'ps-tree';
 import kill from 'tree-kill';
 import { getTextareaMaxSize } from './config';
 
-const execExt = process.platform === 'win32' ? '.exe' : '';
+const execExt = process.platform === 'win32'
+  ? '.exe'
+  : '';
 
 /**
  * Evaluates a command template by replacing placeholders with actual values from the provided document.

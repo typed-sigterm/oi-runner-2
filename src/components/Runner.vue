@@ -82,7 +82,10 @@ function updateModel(path: string, content: string) {
 }
 
 function handleAdd(sample?: ProblemIOSample) {
-  const case_: RunnerCase = { id: nanoid(), diff: !!sample };
+  const case_: RunnerCase = {
+    id: nanoid(),
+    diff: !!sample,
+  };
   state.case = state.cases.push(case_) - 1;
   if (sample) {
     updateModel(`inmemory://stdin/${case_.id}`, sample.input);

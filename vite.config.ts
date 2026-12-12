@@ -21,18 +21,20 @@ export default defineConfig({
           conditions: ['module', 'node', 'development|production'],
           builtins: [...builtinModules, /^node:/],
         },
-        plugins: [{
-          name: 'oi-runner:extension-node-platform',
-          // The VS Code plugin owns build options, so set the platform through a config hook.
-          config: () => ({
-            build: {
-              rolldownOptions: {
-                platform: 'node',
-                external: ['vscode', ...builtinModules, /^node:/],
+        plugins: [
+          {
+            name: 'oi-runner:extension-node-platform',
+            // The VS Code plugin owns build options, so set the platform through a config hook.
+            config: () => ({
+              build: {
+                rolldownOptions: {
+                  platform: 'node',
+                  external: ['vscode', ...builtinModules, /^node:/],
+                },
               },
-            },
-          }),
-        }],
+            }),
+          },
+        ],
       },
     }),
     pluginVue({

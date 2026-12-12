@@ -83,7 +83,9 @@ export class Runner extends vscode.EventEmitter<EventMessage> {
       })
 
       .then(() => { // execute
-        const out = stdout ? createWriteStream(stdout.file) : undefined;
+        const out = stdout
+          ? createWriteStream(stdout.file)
+          : undefined;
         if (step !== 'compile' && t.execute)
           return executeCommand(t.execute[0], t.execute[1], stdin, out, this._stderrChannel, cwd, signal);
       })
