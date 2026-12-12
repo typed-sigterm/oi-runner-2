@@ -36,6 +36,8 @@ const monacoProps = computed(() => ({
   options: {
     automaticLayout: true,
     compactMode: true,
+    // https://github.com/microsoft/monaco-editor/issues/5383#issuecomment-7344554220
+    editContext: false,
     folding: false,
     fontSize: fontSize.value,
     lightbulb: { enabled: monaco.editor.ShowLightbulbIconMode.Off },

@@ -14,6 +14,7 @@ export default defineConfig({
   plugins: [
     pluginVscode({
       recommended: true,
+      // https://github.com/tomjs/vite-plugin-vscode/issues/36
       extension: {
         resolve: {
           mainFields: ['module', 'jsnext:main', 'jsnext'],

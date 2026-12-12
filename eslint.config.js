@@ -14,4 +14,6 @@ export default ts({
     './src/components/ui',
     './src/lib',
   ],
+
+  tailwindcss: false,
 });
