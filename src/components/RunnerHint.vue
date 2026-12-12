@@ -2,7 +2,7 @@
 import type { RunnerState } from '../utils';
 import { IconCircleSlash, IconError } from '@iconify-prerendered/vue-codicon';
 import { computed, ref } from 'vue';
-import { postEvent } from '../utils';
+import { extension } from '../utils';
 import Spin from './Spin.vue';
 
 const { type, state } = defineProps<{
@@ -13,10 +13,8 @@ const { type, state } = defineProps<{
 const idle = ref(true);
 const linkedFile = computed(() => state.cases[state.case]![`${type}File`]);
 function gotoRedirected() {
-  linkedFile.value && postEvent({
-    type: 'file:open-in-editor',
-    path: linkedFile.value,
-  });
+  if (linkedFile.value)
+    return extension.fileOpenInEditor({ path: linkedFile.value });
 }
 </script>
 

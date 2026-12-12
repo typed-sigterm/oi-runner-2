@@ -1,9 +1,11 @@
 // @todo rewrite with state machine
 
-import type { EventMessage, IOChannel, IOFileChannel, RunStep } from '../shared/events.js';
+import type { IOChannel, IOFileChannel, RunStep } from '../shared/events.js';
+import type { WebviewEventContext } from '../shared/webview-transport.js';
 import type { Task } from './config.js';
 import { createWriteStream } from 'node:fs';
 import * as vscode from 'vscode';
+import { events } from '../shared/events.js';
 import { evalCommand, executeCommand } from './command.js';
 import { getConfiguredTasks, getTextareaMaxSize } from './config.js';
 import { logger } from './utils.js';
@@ -17,10 +19,8 @@ export interface RunOptions {
 
 class RunError extends Error {}
 
-export class Runner extends vscode.EventEmitter<EventMessage> {
-  constructor(public document: vscode.TextDocument) {
-    super();
-  }
+export class Runner {
+  constructor(public document: vscode.TextDocument) {}
 
   private _stderrChannel = vscode.window.createOutputChannel('OI Runner++ Task');
   private _currentController?: AbortController;
@@ -39,7 +39,7 @@ export class Runner extends vscode.EventEmitter<EventMessage> {
     return result as Task;
   }
 
-  public startRun(options: RunOptions) {
+  public startRun(context: WebviewEventContext, options: RunOptions) {
     const { task, step, stdin, stdout } = options;
 
     let t: Task;
@@ -48,7 +48,7 @@ export class Runner extends vscode.EventEmitter<EventMessage> {
     } catch (e) {
       vscode.window.showErrorMessage('Cannot parse config, please check [oi-runner-2.tasks] settings.');
       logger.error(e);
-      return;
+      throw e;
     }
 
     const workspace = vscode.workspace.getWorkspaceFolder(this.document.uri);
@@ -62,22 +62,21 @@ export class Runner extends vscode.EventEmitter<EventMessage> {
           return executeCommand(t.compile[0], t.compile[1], undefined, undefined, this._stderrChannel, cwd, signal);
       })
 
-      .then((p) => { // compile completed
+      .then(async (p) => { // compile completed
         if (!p)
           return;
 
         if ('exitCode' in p) {
           if (p.exitCode) {
-            this.fire({ type: 'run:compile-failed', exitCode: p.exitCode });
+            await context.emit(events.runCompileFailed, { exitCode: p.exitCode });
             throw new RunError(`Compilation failed with exit code ${p.exitCode}`);
           } else {
-            this.fire({
-              type: 'run:compiled',
+            await context.emit(events.runCompiled, {
               skipExecuting: step === 'compile',
             });
           }
         } else {
-          this.fire({ type: 'run:compile-failed' });
+          await context.emit(events.runCompileFailed, {});
           throw new RunError('Compilation failed');
         }
       })
@@ -90,15 +89,12 @@ export class Runner extends vscode.EventEmitter<EventMessage> {
           return executeCommand(t.execute[0], t.execute[1], stdin, out, this._stderrChannel, cwd, signal);
       })
 
-      .then((p) => { // execute completed
+      .then(async (p) => { // execute completed
         if (!p)
           return;
 
         if ('exitCode' in p) {
-          this.fire({
-            type: 'run:executed',
-            ...p,
-          });
+          await context.emit(events.runExecuted, p);
           if (p.overflow) {
             return vscode.window.showWarningMessage(
               `Output is truncated to ${getTextareaMaxSize()} bytes to avoid hanging the editor. It's recommended to redirect stdout to a file, or you can increase the limit in settings.`,
@@ -107,15 +103,14 @@ export class Runner extends vscode.EventEmitter<EventMessage> {
             );
           }
         } else {
-          this.fire({ type: 'run:execute-failed' });
+          await context.emit(events.runExecuteFailed, undefined);
           throw new RunError('Execution failed');
         }
       })
 
       .then((choice) => {
         if (choice === 'Redirect') {
-          this.fire({
-            type: 'context:redirect',
+          return context.emit(events.contextRedirect, {
             channel: 'stdout',
           });
         } else if (choice === 'Modify settings') {
@@ -123,14 +118,18 @@ export class Runner extends vscode.EventEmitter<EventMessage> {
         }
       })
 
-      .catch((e) => {
+      .catch(async (e) => {
         if (e instanceof RunError)
           return;
-        if (e instanceof Error && e.name === 'AbortError')
-          return this.fire({ type: 'run:killed' });
+        if (e instanceof Error && e.name === 'AbortError') {
+          await context.emit(events.runKilled, undefined);
+          return;
+        }
         logger.error(e);
-        vscode.window.showErrorMessage(String(e));
-      });
+        await context.emit(events.runExecuteFailed, undefined);
+        await vscode.window.showErrorMessage(String(e));
+      })
+      .catch(error => logger.error('Failed to report run result:', error));
   }
 
   public stopRun() {

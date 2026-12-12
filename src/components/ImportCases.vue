@@ -4,7 +4,7 @@ import type { OJ } from '../../shared/events';
 import { IconCloudAltDownloadFilled, IconLoadingLoop, IconQuestionCircle } from '@iconify-prerendered/vue-line-md';
 import mixpanel from 'mixpanel-browser';
 import { ref, watch } from 'vue';
-import { postEvent, waitEvent } from '../utils';
+import { extension, logger } from '../utils';
 import OJSelector from './OJSelector.vue';
 import { Button } from './ui/button';
 import { Dialog, DialogContent, DialogFooter, DialogHeader, DialogTitle, DialogTrigger } from './ui/dialog';
@@ -50,30 +50,33 @@ watch(selecting, (v) => {
 
 const importing = ref(false);
 async function handleImport() {
+  const { oj: provider, problem } = source.value;
+  if (!provider || importing.value)
+    return;
   importing.value = true;
   const startTime = performance.now();
-  postEvent({
-    type: 'oj:fetch-samples',
-    provider: source.value.oj!,
-    problem: source.value.problem,
-  });
-
-  const res = await waitEvent('oj:samples-fetched');
-  mixpanel.track('Import Cases From OJ', {
-    provider: source.value.oj,
-    problem: source.value.problem,
-    duration: Math.floor(performance.now() - startTime),
-    ok: !!res.samples,
-    imported: res.samples?.length,
-  });
-  if (res.samples) {
-    emit('import', res.samples);
-    selecting.value = false;
+  let samples: ProblemIOSample[] | undefined;
+  try {
+    ({ samples } = await extension.ojFetchSamples({ provider, problem }));
+    if (samples) {
+      emit('import', samples);
+      selecting.value = false;
+    }
+  } catch (error) {
+    logger.error('Failed to fetch samples:', error);
+  } finally {
+    importing.value = false;
+    mixpanel.track('Import Cases From OJ', {
+      provider,
+      problem,
+      duration: Math.floor(performance.now() - startTime),
+      ok: !!samples,
+      imported: samples?.length,
+    });
   }
-  importing.value = false;
 }
 
-const reportIssue = () => postEvent({ type: 'file:open-url', url: 'https://github.com/un-oj/core' });
+const reportIssue = () => extension.fileOpenUrl({ url: 'https://github.com/un-oj/core' });
 </script>
 
 <template>

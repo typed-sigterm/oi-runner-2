@@ -1,21 +1,55 @@
+import type { InvokeFunctionMap } from '@moeru/eventa';
 import type { InjectionKey, Ref } from 'vue';
-import type { EventMessage } from '../shared/events';
+import { defineInvokes } from '@moeru/eventa';
 import Consola, { LogLevels } from 'consola/browser';
 import { ref } from 'vue';
-import { EventMarker } from '../shared/events';
+import { requests } from '../shared/events';
+import { createWebviewContext } from '../shared/webview-transport';
 
 export const logger = Consola.withTag('OI Runner++');
 logger.options.level = import.meta.env.DEV
   ? LogLevels.verbose
   : LogLevels.info;
 
-export const vscode = acquireVsCodeApi();
+export const extension = {} as InvokeFunctionMap<typeof requests>;
 
-export function postEvent(message: EventMessage) {
-  vscode.postMessage({
-    ...message,
-    [EventMarker]: true,
-  });
+let eventContext: ReturnType<typeof createWebviewContext>['context'] | undefined;
+let disposeTransport: (() => void) | undefined;
+
+export function initializeWebviewCommunication() {
+  if (eventContext)
+    return eventContext;
+
+  const vscode = acquireVsCodeApi();
+  const transport = createWebviewContext(
+    message => vscode.postMessage(message),
+    (listener) => {
+      const handleMessage = (event: MessageEvent) => listener(event.data);
+      window.addEventListener('message', handleMessage);
+      return {
+        dispose: () => window.removeEventListener('message', handleMessage),
+      };
+    },
+  );
+
+  eventContext = transport.context;
+  disposeTransport = transport.dispose;
+  Object.assign(extension, defineInvokes(eventContext, requests));
+  window.addEventListener('pagehide', disposeWebviewCommunication, { once: true });
+  return eventContext;
+}
+
+export function disposeWebviewCommunication() {
+  window.removeEventListener('pagehide', disposeWebviewCommunication);
+  disposeTransport?.();
+  disposeTransport = undefined;
+  eventContext = undefined;
+}
+
+export function getWebviewEventContext() {
+  if (!eventContext)
+    throw new Error('Webview communication has not been initialized');
+  return eventContext;
 }
 
 export type Theme = 'dark' | 'light';
@@ -76,18 +110,7 @@ export interface RunnerState {
  * @returns Resolves the selected file path, or `undefined` if cancelled.
  */
 export async function selectFile() {
-  postEvent({ type: 'file:select' });
-  return (await waitEvent('file:selected')).path;
-}
-
-export function waitEvent<T extends EventMessage['type']>(type: T) {
-  return new Promise<EventMessage & { type: T }>((resolve) => {
-    const handleMessage = (event: MessageEvent) => {
-      if (event.data.type !== type)
-        return;
-      window.removeEventListener('message', handleMessage);
-      resolve(event.data);
-    };
-    window.addEventListener('message', handleMessage);
-  });
+  if (!eventContext)
+    throw new Error('Webview communication has not been initialized');
+  return (await extension.fileSelect()).path;
 }

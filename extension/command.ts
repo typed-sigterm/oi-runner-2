@@ -2,7 +2,7 @@
 
 import type { WriteStream } from 'node:fs';
 import type * as vscode from 'vscode';
-import type { EventMessage, IOChannel } from '../shared/events';
+import type { IOChannel, RunExecutionResult } from '../shared/events';
 import { Buffer } from 'node:buffer';
 import { spawn } from 'node:child_process';
 import { accessSync, constants, createReadStream } from 'node:fs';
@@ -38,7 +38,7 @@ function transformSocketOutput(output: any) {
       : output;
 }
 
-export type ExecuteCommandResult = Omit<EventMessage & { type: 'run:executed' }, 'type'> | Record<never, never>;
+export type ExecuteCommandResult = RunExecutionResult | Record<never, never>;
 
 /**
  * Executes a command in a child process.

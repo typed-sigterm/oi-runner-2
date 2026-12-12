@@ -8,7 +8,7 @@ import {
   IconRunAll,
 } from '@iconify-prerendered/vue-codicon';
 import { computed } from 'vue';
-import { postEvent } from '../utils';
+import { extension } from '../utils';
 import '@vscode-elements/elements/dist/vscode-badge';
 import '@vscode-elements/elements/dist/vscode-button';
 import '@vscode-elements/elements/dist/vscode-option';
@@ -37,10 +37,8 @@ const currentTaskCompilable = computed(() => {
 });
 
 function gotoSource() {
-  postEvent({
-    type: 'file:open-in-editor',
-    path: props.sourceFile!,
-  });
+  if (props.sourceFile)
+    return extension.fileOpenInEditor({ path: props.sourceFile });
 }
 </script>
 

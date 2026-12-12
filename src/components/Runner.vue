@@ -6,7 +6,7 @@ import { IconDiffSingle } from '@iconify-prerendered/vue-codicon';
 import * as monaco from 'monaco-editor';
 import { nanoid } from 'nanoid';
 import { computed, ref, useTemplateRef, watch, watchEffect } from 'vue';
-import { postEvent } from '../utils';
+import { extension, logger } from '../utils';
 import IOPanel from './IOPanel.vue';
 import RunnerHint from './RunnerHint.vue';
 import Sidebar from './Sidebar.vue';
@@ -22,7 +22,7 @@ const stdin = useTemplateRef('stdin'), stdout = useTemplateRef('stdout');
 const case_ = computed(() => state.cases[state.case]!);
 
 // Use `ref` instead of `computed`, because `computed` is always batched, but
-// `postEvent` sometimes takes a long time, UI updates need to be prioritized
+// Sending a run request can take time, so prioritize UI updates.
 const toolbarStatus = ref<'idle' | 'running' | 'disabled' | 'cancelling'>('disabled');
 watch(() => [state.file, state.status], ([file, status]) => {
   if (!file)
@@ -51,25 +51,38 @@ async function run(step: RunStep) {
   const caseId = state.cases[state.case]!.id;
   // Note that some properties are `reactive`, which cannot be `structuredClone` or `postMessage`.
   // So we need to convert them back to raw
-  postEvent({
-    type: 'run:launch',
-    file: state.file,
-    task: state.task,
-    step,
-    stdin: stdin.value?.getFileChannel()
-      ?? monaco.editor
-        .getModel(monaco.Uri.parse(`inmemory://stdin/${caseId}`))!
-        .getValue(),
-    stdout: stdout.value?.getFileChannel(),
-  });
+  const current = state;
+  try {
+    await extension.runLaunch({
+      file: state.file,
+      task: state.task,
+      step,
+      stdin: stdin.value?.getFileChannel()
+        ?? monaco.editor
+          .getModel(monaco.Uri.parse(`inmemory://stdin/${caseId}`))!
+          .getValue(),
+      stdout: stdout.value?.getFileChannel(),
+    });
+  } catch (error) {
+    current.status = 'idle';
+    current.hint = step === 'execute'
+      ? 'execute-failed'
+      : 'compile-failed';
+    logger.error('Failed to start run:', error);
+  }
 }
 
-function cancel() {
-  state.status = 'cancelling';
-  postEvent({
-    type: 'run:kill',
-    file: state.file,
-  });
+async function cancel() {
+  const current = state;
+  const previous = current.status;
+  current.status = 'cancelling';
+  try {
+    await extension.runKill({ file: current.file });
+  } catch (error) {
+    if (current.status === 'cancelling')
+      current.status = previous;
+    logger.error('Failed to stop run:', error);
+  }
 }
 
 function updateModel(path: string, content: string) {

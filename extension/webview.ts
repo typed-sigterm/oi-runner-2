@@ -1,8 +1,12 @@
-import type { EventMessage } from '../shared/events';
+import type { Eventa } from '@moeru/eventa';
+import type { OJ, RunLaunchMessage } from '../shared/events';
+import type { WebviewEventContext } from '../shared/webview-transport';
+import { defineInvokeHandlers } from '@moeru/eventa';
 import { getWebviewHtml } from 'virtual:vscode';
 import * as vscode from 'vscode';
 import { version } from '../package.json';
-import { EventMarker } from '../shared/events';
+import { events, OJNames, requests } from '../shared/events';
+import { createWebviewContext } from '../shared/webview-transport';
 import { getAutoSave, getConfiguredDefaultTask, getConfiguredTasks, getDefaultTask, isConfigured } from './config';
 import { OJ_INSTANCE } from './oj';
 import { Runner } from './runner';
@@ -11,7 +15,7 @@ import { logger } from './utils';
 class PanelProvider implements vscode.WebviewViewProvider, vscode.Disposable {
   static readonly VIEW_TYPE = 'oi-runner-2.panel';
 
-  constructor(private _context: vscode.ExtensionContext) {
+  constructor(private _extensionContext: vscode.ExtensionContext) {
     this.subscriptions.push(
       vscode.window.onDidChangeActiveTextEditor(this._handleActiveEditorChange, this),
       vscode.workspace.onDidChangeTextDocument(this._handleDocumentChange, this),
@@ -20,66 +24,102 @@ class PanelProvider implements vscode.WebviewViewProvider, vscode.Disposable {
   }
 
   public dispose() {
-    this.subscriptions.forEach(s => s.dispose());
+    this._transportDispose?.();
+    this.subscriptions.forEach(subscription => subscription.dispose());
     this.subscriptions = [];
   }
 
   private subscriptions: vscode.Disposable[] = [];
-
-  private _view?: vscode.WebviewView;
+  private _eventContext?: WebviewEventContext;
+  private _transportDispose?: () => void;
   private _runners = new Map<string, Runner>();
-
   private _currentFile: string | undefined;
   private _currentFileDirty = false;
 
   public resolveWebviewView(view: vscode.WebviewView) {
-    this._view = view;
+    this._transportDispose?.();
+    const transport = createWebviewContext(
+      (message) => {
+        Promise.resolve(view.webview.postMessage(message)).catch(error => logger.error('Failed to send Webview message:', error));
+      },
+      listener => view.webview.onDidReceiveMessage(listener),
+    );
+    this._eventContext = transport.context;
+    const viewDisposal = view.onDidDispose(() => this._transportDispose?.());
+    this._transportDispose = () => {
+      viewDisposal.dispose();
+      transport.dispose();
+      this._eventContext = undefined;
+      this._transportDispose = undefined;
+    };
+
+    transport.context.on(events.webviewReady, () => this._handleReady());
+    defineInvokeHandlers(transport.context, requests, {
+      runLaunch: message => this._handleRunLaunch(transport.context, message),
+      runKill: ({ file }) => this._runners.get(file)?.stopRun(),
+      fileOpenInEditor: async ({ path }) => {
+        await vscode.window.showTextDocument(vscode.Uri.file(path), {
+          selection: new vscode.Selection(0, 0, 0, 0),
+        });
+      },
+      fileSelect: async () => {
+        const uri = await vscode.window.showOpenDialog({ title: 'Select File' });
+        return { path: uri?.[0].fsPath };
+      },
+      fileOpenUrl: async ({ url }) => {
+        await vscode.env.openExternal(vscode.Uri.parse(url));
+      },
+      ojFetchSamples: ({ provider, problem }) => this._handleFetchSamples(provider, problem),
+    });
+
     view.webview.options = {
       enableScripts: true,
       localResourceRoots: [
-        vscode.Uri.joinPath(this._context.extensionUri, 'dist'),
+        vscode.Uri.joinPath(this._extensionContext.extensionUri, 'dist'),
       ],
     };
     view.webview.html = getWebviewHtml({
       serverUrl: process.env.VITE_DEV_SERVER_URL,
       webview: view.webview,
-      context: this._context,
-    });
-
-    this.subscriptions.push(
-      view.webview.onDidReceiveMessage(this._handleMessage, this),
-    );
-  }
-
-  public postEvent(message: EventMessage) {
-    return this._view?.webview.postMessage({
-      ...message,
-      [EventMarker]: true,
+      context: this._extensionContext,
     });
   }
 
-  private _handleActiveEditorChange(editor: vscode.TextEditor | undefined) {
-    if (editor?.document.uri.scheme !== 'file') // skip non-fs editors
+  private _notify<T>(event: Eventa<T>, body: T) {
+    this._eventContext?.emit(event, body).catch(error => logger.error(`Failed to emit ${event.id}:`, error));
+  }
+
+  private _handleReady() {
+    this._notify(events.setup, {
+      tasks: Object.entries(getConfiguredTasks()).map(([name, task]) => ({ name, compilable: !!task.compile })),
+      extensions: Object.keys(getConfiguredDefaultTask()),
+      id: vscode.env.machineId,
+      telemetry: vscode.env.isTelemetryEnabled && {
+        version,
+        vscode_version: vscode.version,
+        language: vscode.env.language,
+        configured: isConfigured(),
+      },
+    });
+    this._handleActiveEditorChange(vscode.window.activeTextEditor, true);
+  }
+
+  private _handleActiveEditorChange(editor: vscode.TextEditor | undefined, force = false) {
+    if (editor?.document.uri.scheme !== 'file')
       return;
     const file = editor.document.fileName;
-    if (file === this._currentFile) // noop
+    if (!force && file === this._currentFile)
       return;
     const task = getDefaultTask(file);
     if (task === undefined)
       return;
 
-    // Create runner if not exists
-    if (!this._runners.has(file)) {
-      const runner = new Runner(editor.document);
-      runner.event(this.postEvent, this);
-      this._runners.set(file, runner);
-    }
+    if (!this._runners.has(file))
+      this._runners.set(file, new Runner(editor.document));
 
-    this._currentFile = editor.document.uri.toString();
+    this._currentFile = file;
     this._currentFileDirty = editor.document.isDirty;
-    // Notify webview
-    this.postEvent({
-      type: 'context:switch',
+    this._notify(events.contextSwitch, {
       file,
       defaultTask: task,
       isDirty: editor.document.isDirty,
@@ -87,16 +127,12 @@ class PanelProvider implements vscode.WebviewViewProvider, vscode.Disposable {
   }
 
   private _handleDocumentChange(event: vscode.TextDocumentChangeEvent) {
-    if (this._currentFile !== event.document.uri.toString())
+    if (this._currentFile !== event.document.fileName)
       return;
-
     const { isDirty } = event.document;
     if (isDirty !== this._currentFileDirty) {
       this._currentFileDirty = isDirty;
-      this.postEvent({
-        type: 'context:state-changed',
-        isDirty,
-      });
+      this._notify(events.contextStateChanged, { isDirty });
     }
   }
 
@@ -105,96 +141,45 @@ class PanelProvider implements vscode.WebviewViewProvider, vscode.Disposable {
       const from = file.oldUri.fsPath;
       const to = file.newUri.fsPath;
       const runner = this._runners.get(from);
-
       if (this._currentFile === from)
         this._currentFile = to;
       if (runner) {
         this._runners.delete(from);
         this._runners.set(to, runner);
-        this.postEvent({
-          type: 'context:rename',
-          from,
-          to,
-        });
+        this._notify(events.contextRename, { from, to });
       }
     }
   }
 
-  private async _handleMessage(message: EventMessage) {
-    logger.debug('Extension received message:', message);
+  private async _handleRunLaunch(context: WebviewEventContext, message: RunLaunchMessage) {
+    const runner = this._runners.get(message?.file);
+    if (!runner || typeof message.task !== 'string' || !['compile', 'execute', 'compile-execute'].includes(message.step))
+      throw new Error('Invalid run request');
+    if (getAutoSave() && this._currentFileDirty) {
+      const saved = await vscode.workspace.save(vscode.Uri.file(message.file));
+      if (!saved)
+        vscode.window.showWarningMessage('Failed to auto-save file before running. Please save manually.');
+    }
+    context.signal.throwIfAborted();
+    runner.startRun(context, message);
+  }
 
-    switch (message.type) {
-      case 'webview:ready': // pass config and initial state to webview
-        this.postEvent({
-          type: 'setup',
-          tasks: Object.entries(getConfiguredTasks()).map(([k, v]) => ({
-            name: k,
-            compilable: !!v.compile,
-          })),
-          extensions: Object.keys(getConfiguredDefaultTask()),
-
-          id: vscode.env.machineId,
-          telemetry: vscode.env.isTelemetryEnabled && {
-            version,
-            vscode_version: vscode.version,
-            language: vscode.env.language,
-            configured: isConfigured(),
-          },
-        });
-        this._handleActiveEditorChange(vscode.window.activeTextEditor);
-        break;
-
-      case 'run:launch':
-        if (getAutoSave() && this._currentFileDirty) {
-          const ret = await vscode.workspace.save(vscode.Uri.file(message.file));
-          if (!ret)
-            vscode.window.showWarningMessage('Failed to auto-save file before running. Please save manually.');
+  private async _handleFetchSamples(provider: OJ, problem: string) {
+    if (!OJNames.includes(provider) || typeof problem !== 'string')
+      throw new Error('Invalid sample request');
+    try {
+      const result = await OJ_INSTANCE[provider].getProblem(problem);
+      return { samples: result.samples };
+    } catch (error) {
+      logger.error('Failed to fetch samples:', error);
+      Promise.resolve(vscode.window.showErrorMessage('Failed to fetch samples', 'Copy Details')).then((action) => {
+        if (action === 'Copy Details') {
+          return vscode.env.clipboard.writeText(error instanceof Error
+            ? error.stack ?? error.message
+            : String(error));
         }
-        this._runners.get(message.file)!.startRun(message);
-        break;
-
-      case 'run:kill':
-        this._runners.get(message.file)!.stopRun();
-        break;
-
-      case 'file:open-in-editor':
-        vscode.window.showTextDocument(vscode.Uri.file(message.path), {
-          selection: new vscode.Selection(0, 0, 0, 0),
-        });
-        break;
-
-      case 'file:select':
-        vscode.window.showOpenDialog({
-          title: 'Select File',
-        }).then((uri) => {
-          this.postEvent({
-            type: 'file:selected',
-            path: uri?.[0].fsPath,
-          });
-        });
-        break;
-
-      case 'file:open-url':
-        vscode.env.openExternal(vscode.Uri.parse(message.url));
-        break;
-
-      case 'oj:fetch-samples':
-        try {
-          const res = await OJ_INSTANCE[message.provider].getProblem(message.problem);
-          this.postEvent({
-            type: 'oj:samples-fetched',
-            samples: res.samples,
-          });
-        } catch (e) {
-          logger.error('Failed to fetch samples:', e);
-          this.postEvent({ type: 'oj:samples-fetched' });
-          const res = await vscode.window.showErrorMessage('Failed to fetch samples', 'Copy Details');
-          if (res === 'Copy Details') {
-            vscode.env.clipboard.writeText(e instanceof Error && e.stack
-              ? e.stack
-              : String(e));
-          }
-        }
+      }).catch(notificationError => logger.error(notificationError));
+      return {};
     }
   }
 }
@@ -202,13 +187,7 @@ class PanelProvider implements vscode.WebviewViewProvider, vscode.Disposable {
 export function createWebviewProvider(context: vscode.ExtensionContext) {
   const provider = new PanelProvider(context);
   context.subscriptions.push(provider);
-  return vscode.window.registerWebviewViewProvider(
-    PanelProvider.VIEW_TYPE,
-    provider,
-    {
-      webviewOptions: {
-        retainContextWhenHidden: true,
-      },
-    },
-  );
+  return vscode.window.registerWebviewViewProvider(PanelProvider.VIEW_TYPE, provider, {
+    webviewOptions: { retainContextWhenHidden: true },
+  });
 }

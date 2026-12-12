@@ -1,6 +1,5 @@
 import type { ProblemIOSample } from 'un-oj';
-
-export const EventMarker = '__oiRunner2';
+import { defineEventa, defineInvokeEventa } from '@moeru/eventa';
 
 export type ConfigLevel = false | 'workspace-folder' | 'workspace' | 'global';
 
@@ -14,8 +13,8 @@ export interface IOFileChannel {
   file: string
 }
 export type IOChannel
-  = | string // plain content
-    | IOFileChannel; // link to file
+  = | string
+    | IOFileChannel;
 
 export const OJNames = [
   'AtCoder',
@@ -28,8 +27,7 @@ export const OJNames = [
 ] as const;
 export type OJ = (typeof OJNames)[number];
 
-export type EventMessage = { // extension -> webview
-  type: 'setup'
+interface SetupMessage {
   tasks: TaskAttributes[]
   extensions: string[]
   id: string
@@ -39,65 +37,42 @@ export type EventMessage = { // extension -> webview
     language: string
     configured: ConfigLevel
   }
-} | { // webview -> extension
-  type: 'webview:ready'
-} | { // extension -> webview
-  type: 'context:switch'
-  file: string
-  defaultTask: string
-  isDirty: boolean
-} | { // extension -> webview
-  type: 'context:rename'
-  from: string
-  to: string
-} | { // extension -> webview
-  type: 'context:state-changed'
-  isDirty: boolean
-} | { // extension -> webview
-  type: 'context:redirect'
-  channel: 'stdin' | 'stdout'
-} | { // webview -> extension
-  type: 'run:launch'
+}
+
+export interface RunLaunchMessage {
   file: string
   task: string
   step: RunStep
   stdin?: IOChannel
   stdout?: IOFileChannel
-} | { // extension -> webview
-  type: 'run:compiled'
-  skipExecuting: boolean
-} | { // extension -> webview
-  type: 'run:compile-failed'
-  exitCode?: number
-} | { // extension -> webview
-  type: 'run:executed'
-  stdout: string
+}
+
+export interface RunExecutionResult {
+  stdout?: string
   exitCode: number
   duration: number
   overflow: boolean
-} | { // extension -> webview
-  type: 'run:execute-failed'
-} | { // webview -> extension
-  type: 'run:kill'
-  file: string
-} | { // extension -> webview
-  type: 'run:killed'
-} | { // webview -> extension
-  type: 'file:open-in-editor'
-  path: string
-} | { // webview -> extension
-  type: 'file:select'
-} | { // extension -> webview
-  type: 'file:selected'
-  path?: string
-} | { // webview -> extension
-  type: 'file:open-url'
-  url: string
-} | { // webview -> extension
-  type: 'oj:fetch-samples'
-  provider: OJ
-  problem: string
-} | { // extension -> webview
-  type: 'oj:samples-fetched'
-  samples?: ProblemIOSample[]
-};
+}
+
+export const events = {
+  webviewReady: defineEventa('webview:ready'),
+  setup: defineEventa<SetupMessage>('setup'),
+  contextSwitch: defineEventa<{ file: string, defaultTask: string, isDirty: boolean }>('context:switch'),
+  contextRename: defineEventa<{ from: string, to: string }>('context:rename'),
+  contextStateChanged: defineEventa<{ isDirty: boolean }>('context:state-changed'),
+  contextRedirect: defineEventa<{ channel: 'stdin' | 'stdout' }>('context:redirect'),
+  runCompiled: defineEventa<{ skipExecuting: boolean }>('run:compiled'),
+  runCompileFailed: defineEventa<{ exitCode?: number }>('run:compile-failed'),
+  runExecuted: defineEventa<RunExecutionResult>('run:executed'),
+  runExecuteFailed: defineEventa('run:execute-failed'),
+  runKilled: defineEventa('run:killed'),
+} as const;
+
+export const requests = {
+  runLaunch: defineInvokeEventa<void, RunLaunchMessage>('run:launch'),
+  runKill: defineInvokeEventa<void, { file: string }>('run:kill'),
+  fileOpenInEditor: defineInvokeEventa<void, { path: string }>('file:open-in-editor'),
+  fileSelect: defineInvokeEventa<{ path?: string }>('file:select'),
+  fileOpenUrl: defineInvokeEventa<void, { url: string }>('file:open-url'),
+  ojFetchSamples: defineInvokeEventa<{ samples?: ProblemIOSample[] }, { provider: OJ, problem: string }>('oj:fetch-samples'),
+} as const;

@@ -71,8 +71,11 @@ async function linkFile() {
     linkedFile.value = undefined;
   } else { // link
     isLinking.value = true;
-    linkedFile.value = await selectFile();
-    isLinking.value = false;
+    try {
+      linkedFile.value = await selectFile();
+    } finally {
+      isLinking.value = false;
+    }
   }
 }
 

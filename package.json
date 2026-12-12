@@ -234,6 +234,7 @@
     "@guolao/vue-monaco-editor": "^1.6.0",
     "@iconify-prerendered/vue-codicon": "^0.28.1753246500",
     "@iconify-prerendered/vue-line-md": "^0.28.1754899771",
+    "@moeru/eventa": "^1.0.4",
     "@tailwindcss/vite": "^4.3.5",
     "@tomjs/vite-plugin-vscode": "^8.0.0",
     "@tsconfig/node24": "^24.0.6",
