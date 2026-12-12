@@ -2,6 +2,16 @@
 
 > English｜[简体中文](https://gitee.com/typed-sigterm/oi-runner-2/blob/main/CHANGELOG.zh-CN.md)
 
+## 2.1.3 (2026-12-12)
+
+### 🚀 Features
+
+- Now the data import feature uses the native VS Code selection and input API, improving UI consistency
+
+### 🩹 Bug Fixes
+
+- Fix link color and other style issues
+
 ## 2.1.2 (2025-10-21)
 
 ### 🩹 Bug Fixes

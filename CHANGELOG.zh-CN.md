@@ -2,6 +2,16 @@
 
 > [English](https://github.com/typed-sigterm/oi-runner-2/blob/main/CHANGELOG.md)｜简体中文
 
+## 2.1.3 (2026-12-12)
+
+### 🚀 新功能
+
+- 现在数据导入功能使用 VS Code 原生选择、输入 API，优化 UI 一致性
+
+### 🩹 Bug 修复
+
+- 修复链接颜色等其他样式问题
+
 ## 2.1.2 (2025-10-21)
 
 ### 🩹 Bug 修复
