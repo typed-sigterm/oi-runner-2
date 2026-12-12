@@ -100,10 +100,8 @@ defineExpose({
 
 <template>
   <div class="io-panel" :aria-disabled="disabled">
-    <div>
+    <div class="header">
       <h3>{{ title }}</h3>
-      <slot name="info" />
-
       <div class="tools">
         <a
           class="link-file"
@@ -117,6 +115,9 @@ defineExpose({
         </a>
         <slot name="tools" />
       </div>
+    </div>
+    <div v-if="$slots.info" class="info">
+      <slot name="info" />
     </div>
 
     <VueMonacoEditor
@@ -139,27 +140,41 @@ defineExpose({
 .io-panel {
   display: flex;
   flex-direction: column;
-  margin-bottom: 8px;
+  margin-bottom: 4px;
 
   &:deep() .margin-view-overlays { /* hack */
     cursor: initial;
   }
 }
 
+.header {
+  display: flex;
+  flex: 0 0 20px;
+  align-items: center;
+  justify-content: space-between;
+  height: 20px;
+}
+
 h3 {
-  display: inline-block;
   height: 16px;
   font-size: 16px;
   font-weight: normal;
   line-height: 16px;
-  margin-bottom: 8px;
+  margin: 0;
 }
 
 .tools {
-  float: right;
+  display: flex;
+  flex: 0 0 auto;
+  align-items: center;
   font-size: 18px;
   height: 20px;
   color: var(--vscode-editor-foreground);
+}
+
+.info {
+  flex: 0 0 auto;
+  margin: 0 0 8px;
 }
 
 .tools:deep() {

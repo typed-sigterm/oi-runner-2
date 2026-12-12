@@ -4,7 +4,6 @@ import * as monaco from 'monaco-editor';
 import { createApp } from 'vue';
 import App from './App.vue';
 import './main.css';
-import './tailwind.css';
 import '@vscode/codicons/dist/codicon.css';
 
 mixpanel.init(import.meta.env.RUNNER_MIXPANEL_TOKEN || 'mock');

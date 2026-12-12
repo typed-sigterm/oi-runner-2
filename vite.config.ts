@@ -1,6 +1,5 @@
 import { builtinModules } from 'node:module';
 import path from 'node:path';
-import pluginTailwindcss from '@tailwindcss/vite';
 import pluginVscode from '@tomjs/vite-plugin-vscode';
 import pluginVue from '@vitejs/plugin-vue';
 import { defineConfig } from 'vite';
@@ -44,7 +43,6 @@ export default defineConfig({
         },
       },
     }),
-    pluginTailwindcss(),
     pluginDevtools(),
   ],
 

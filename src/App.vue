@@ -9,7 +9,6 @@ import { events } from '../shared/events';
 import Empty from './components/Empty.vue';
 import Loading from './components/Loading.vue';
 import Runner from './components/Runner.vue';
-import TooltipProvider from './components/ui/tooltip/TooltipProvider.vue';
 import { disposeWebviewCommunication, initializeWebviewCommunication, logger, ThemeInjectKey } from './utils';
 
 const runner = useTemplateRef('runner');
@@ -156,9 +155,7 @@ onUnmounted(disposeWebviewCommunication);
 </script>
 
 <template>
-  <TooltipProvider>
-    <Loading v-if="loading" />
-    <Runner v-else-if="state" ref="runner" :state :tasks :source-dirty />
-    <Empty v-else :extensions />
-  </TooltipProvider>
+  <Loading v-if="loading" />
+  <Runner v-else-if="state" ref="runner" :state :tasks :source-dirty />
+  <Empty v-else :extensions />
 </template>

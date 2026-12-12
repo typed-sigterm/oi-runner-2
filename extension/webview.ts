@@ -69,6 +69,37 @@ class PanelProvider implements vscode.WebviewViewProvider, vscode.Disposable {
       fileOpenUrl: async ({ url }) => {
         await vscode.env.openExternal(vscode.Uri.parse(url));
       },
+      ojSelectProblem: async () => {
+        const provider = await vscode.window.showQuickPick<{ label: OJ, value: OJ }>(
+          OJNames.map(label => ({ label, value: label })),
+          {
+            title: 'Import Test Cases from Online Judge',
+            placeHolder: 'Select an online judge',
+          },
+        );
+        if (!provider)
+          return undefined;
+
+        const examples: Record<OJ, string> = {
+          AtCoder: 'abc403_a',
+          Codeforces: '2050E',
+          Hydro: 'H1026',
+          LeetCode: 'two-sum',
+          Luogu: 'P2573',
+          LibreOJ: '1',
+          MXOJ: 'A1',
+        };
+        const problem = await vscode.window.showInputBox({
+          title: `Import Test Cases from ${provider.value}`,
+          prompt: 'Enter the problem ID or slug',
+          placeHolder: examples[provider.value],
+          ignoreFocusOut: true,
+        });
+        if (!problem)
+          return undefined;
+
+        return { provider: provider.value, problem };
+      },
       ojFetchSamples: ({ provider, problem }) => this._handleFetchSamples(provider, problem),
     });
 

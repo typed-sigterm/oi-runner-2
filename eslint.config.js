@@ -13,10 +13,4 @@ export default ts({
     'vue/no-mutating-props': [0],
   },
 
-  ignores: [
-    './src/components/ui',
-    './src/lib',
-  ],
-
-  tailwindcss: false,
 });

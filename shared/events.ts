@@ -74,5 +74,6 @@ export const requests = {
   fileOpenInEditor: defineInvokeEventa<void, { path: string }>('file:open-in-editor'),
   fileSelect: defineInvokeEventa<{ path?: string }>('file:select'),
   fileOpenUrl: defineInvokeEventa<void, { url: string }>('file:open-url'),
+  ojSelectProblem: defineInvokeEventa<{ provider: OJ, problem: string } | undefined, void>('oj:select-problem'),
   ojFetchSamples: defineInvokeEventa<{ samples?: ProblemIOSample[] }, { provider: OJ, problem: string }>('oj:fetch-samples'),
 } as const;
