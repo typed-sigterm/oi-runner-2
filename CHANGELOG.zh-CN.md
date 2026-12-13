@@ -2,7 +2,7 @@
 
 > [English](https://github.com/typed-sigterm/oi-runner-2/blob/main/CHANGELOG.md)｜简体中文
 
-## 2.1.3 (2026-12-12)
+## 2.1.3 (2026-12-13)
 
 ### 🚀 新功能
 
