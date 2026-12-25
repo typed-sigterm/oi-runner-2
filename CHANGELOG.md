@@ -2,6 +2,12 @@
 
 > English｜[简体中文](https://gitee.com/typed-sigterm/oi-runner-2/blob/main/CHANGELOG.zh-CN.md)
 
+## 2.1.4 (2026-12-25)
+
+### 🩹 Bug Fixes
+
+- Fix the style of run duration and exit code display
+
 ## 2.1.3 (2026-12-13)
 
 ### 🚀 Features

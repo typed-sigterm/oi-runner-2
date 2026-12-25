@@ -2,6 +2,12 @@
 
 > [English](https://github.com/typed-sigterm/oi-runner-2/blob/main/CHANGELOG.md)｜简体中文
 
+## 2.1.4 (2026-12-25)
+
+### 🩹 Bug 修复
+
+- 修复运行用时、退出码显示样式错误
+
 ## 2.1.3 (2026-12-13)
 
 ### 🚀 新功能
