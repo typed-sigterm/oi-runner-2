@@ -2,6 +2,12 @@
 
 > [English](https://github.com/typed-sigterm/oi-runner-2/blob/main/CHANGELOG.md)｜简体中文
 
+## 2.1.5 (2026-12-30)
+
+### 🔥 性能优化
+
+- 减小插件包体积
+
 ## 2.1.4 (2026-12-25)
 
 ### 🩹 Bug 修复

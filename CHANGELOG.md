@@ -2,6 +2,12 @@
 
 > English｜[简体中文](https://gitee.com/typed-sigterm/oi-runner-2/blob/main/CHANGELOG.zh-CN.md)
 
+## 2.1.5 (2026-12-30)
+
+### 🔥 Performance
+
+- Reduce the size of the extension package
+
 ## 2.1.4 (2026-12-25)
 
 ### 🩹 Bug Fixes
